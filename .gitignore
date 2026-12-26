@@ -1,0 +1,7 @@
+node_modules
+dist
+Rich.app
+*.zip
+.DS_Store
+ios/web
+xcuserdata

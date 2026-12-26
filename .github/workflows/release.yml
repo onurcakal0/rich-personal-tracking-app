@@ -1,0 +1,26 @@
+name: Mac sürümü
+
+# v1.0.0 gibi bir etiket gönderilince Rich.app derlenir ve Releases sayfasına eklenir.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: UNIVERSAL=1 ./mac/build.sh
+      - run: ditto -c -k --keepParent Rich.app Rich-mac.zip
+      - run: gh release create "$GITHUB_REF_NAME" Rich-mac.zip --title "Rich $GITHUB_REF_NAME" --notes "Mac için Rich. Açılış adımları README’de."
+        env:
+          GH_TOKEN: ${{ github.token }}

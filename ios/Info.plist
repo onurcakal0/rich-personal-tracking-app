@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>rich.pair</string><key>CFBundleURLSchemes</key><array><string>richpair</string></array></dict></array>
+<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
+<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+<key>NSBonjourServices</key><array><string>_richsync._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>Mac’indeki Rich ile aynı Wi-Fi üzerinden eşitlemek için.</string>
+<key>NSCameraUsageDescription</key><string>Ana sayfana fotoğraf çekip eklemek için.</string>
+<key>NSMicrophoneUsageDescription</key><string>Sesle not eklemek için.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Söylediklerini yazıya çevirmek için.</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict></plist>
