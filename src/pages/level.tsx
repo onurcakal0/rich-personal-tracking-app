@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Crown, Flame, Lock, Radar as RadarIcon, Sparkles, Check, ScrollText, ChevronRight } from 'lucide-react'
-import { useS } from '../store'
+import { Crown, Flame, Lock, Radar as RadarIcon, Sparkles, Check, ScrollText, ChevronRight, Plus } from 'lucide-react'
+import { useS, toggleQuest } from '../store'
 import { ATTRS, CHAIN_MIN, MAX, TIERS, attrs, dayXP, quests, startOf, tierOf, titleOf } from '../lib/xp'
 import { Emblem, MemberCard, useXP } from '../game'
-import { Card, Num, Bar, Ring, Title, soft, spring } from '../ui'
+import { Card, Num, Bar, Btn, Ring, Title, soft, spring } from '../ui'
+import { QuestSheet } from '../quests'
 import { DAYS, addDays, dow, fmt, nf, today, weekStart } from '../lib/date'
 import { go, type View } from '../App'
 
@@ -28,8 +29,10 @@ export function LevelPage() {
 }
 
 export function QuestsCard({ cls = '', i }: { cls?: string; i?: number }) {
-  const s = useS(), q = useMemo(() => quests(s), [s]), n = q.filter(x => x.pct >= 1).length
-  return <Card className={`quests ${cls}`} title="Günün görevleri" icon={Sparkles} right={`${n}/${q.length}`} i={i}><ul className="qs">{q.map(x => { const ok = x.pct >= 1; return <motion.li key={x.id} layout className={ok ? 'ok' : ''} animate={ok ? { scale: [1, 1.03, 1] } : {}}><button onClick={() => go(x.go as View)}><i style={{ width: `${Math.min(1, x.pct) * 100}%` }} /><span className="qc">{ok ? <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={spring}><Check size={14} strokeWidth={3.4} /></motion.span> : <ChevronRight size={14} />}</span><b>{x.t}</b><em>+{x.xp} XP</em></button></motion.li> })}</ul></Card>
+  const s = useS(), q = useMemo(() => quests(s), [s]), n = q.filter(x => x.pct >= 1).length, [open, setOpen] = useState(false)
+  return <Card className={`quests ${cls}`} title="Günün görevleri" icon={Sparkles} right={<span className="wgt">{q.length > 0 && <span>{n}/{q.length}</span>}<button className="lnk" onClick={() => setOpen(true)}>Düzenle</button></span>} i={i}><ul className="qs">{q.map(x => { const ok = x.pct >= 1; return <motion.li key={x.id} layout className={ok ? 'ok' : ''} animate={ok ? { scale: [1, 1.03, 1] } : {}}><button aria-pressed={x.go ? undefined : ok} onClick={() => x.go ? go(x.go as View) : toggleQuest(x.id)}><i style={{ width: `${Math.min(1, x.pct) * 100}%` }} /><span className="qc">{ok ? <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={spring}><Check size={14} strokeWidth={3.4} /></motion.span> : x.go ? <ChevronRight size={14} /> : null}</span><b>{x.t}</b><em>+{x.xp} XP</em></button></motion.li> })}</ul>
+    {!q.length && <p className="sub">{s.quests.length ? 'Bugün için görev yok.' : 'Görevlerini sen belirle, XP’sini uygulama hesaplasın.'}</p>}
+    <div className="acts"><Btn icon={Plus} onClick={() => setOpen(true)}>Görev ekle</Btn></div><QuestSheet open={open} onClose={() => setOpen(false)} /></Card>
 }
 
 /** Links of a real chain: a day under the threshold leaves a gap. */

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Apple, ChevronLeft, ChevronRight, Plus, Search, Settings2, Trash2, Utensils, Droplet, BarChart3, Copy } from 'lucide-react'
 import { useS, mut, act, targets, calcKcal, intake, dayOf, editDay } from '../store'
 import { Card, Num, Ring, Bar, Btn, Sheet, Seg, Field, Input, NumIn, Columns, Glass, PlusMinus, spring , Title, SaveBtn } from '../ui'
-import { FOODS, MEALS, fold, type Food as F } from '../lib/foods'
+import { FOODS, GROUPS, MEALS, hit, rank, type Food as F } from '../lib/foods'
 import { today, addDays, relDay, lastDays, fmt, dow, DAYS, uid, nf } from '../lib/date'
 
 export function Food() {
@@ -38,19 +38,21 @@ export function Food() {
 
 function AddFood({ meal, date, onClose }: { meal: string | null; date: string; onClose: () => void }) {
   const custom = useS(s => s.customFoods), meals = useS(s => s.meals)
-  const [q, setQ] = useState(''), [own, setOwn] = useState(false)
+  const [q, setQ] = useState(''), [own, setOwn] = useState(false), [g, setG] = useState('')
   const [n, setN] = useState({ n: '', u: '1 porsiyon', k: 0, p: 0, c: 0, f: 0 })
   const freq = useMemo(() => { const m = new Map<string, number>(); meals.forEach(x => m.set(x.name, (m.get(x.name) ?? 0) + 1)); return m }, [meals])
-  const l = [...custom, ...FOODS].filter(f => fold(f.n).includes(fold(q.trim()))).sort((a, b) => (freq.get(b.n) ?? 0) - (freq.get(a.n) ?? 0) || +fold(b.n).startsWith(fold(q)) - +fold(a.n).startsWith(fold(q)))
+  /* A search looks everywhere; the group only narrows browsing. What is eaten often comes first. */
+  const l = useMemo(() => [...custom, ...FOODS].filter(f => q.trim() ? hit(f, q) : !g || (g === 'Benimkiler' ? f.custom : f.g === g)).map(f => ({ f, n: freq.get(f.n) ?? 0, r: rank(f, q) })).sort((a, b) => b.n - a.n || a.r - b.r).map(x => x.f), [custom, q, g, freq])
   const put = (f: F) => { if (meal) act(`${f.n} eklendi`, s => { s.meals.push({ id: uid(), date, meal, name: f.n, unit: f.u, qty: 1, k: f.k, p: f.p, c: f.c, f: f.f }) }) }
   const today = meals.filter(m => m.date === date && m.meal === meal)
-  return <Sheet open={!!meal} onClose={() => { onClose(); setOwn(false) }} title={meal ? `${meal}: yemek ekle` : ''}>
+  return <Sheet open={!!meal} onClose={() => { onClose(); setOwn(false); setQ(''); setG('') }} title={meal ? `${meal}: yemek ekle` : ''}>
     {own ? <form className="form" onSubmit={e => { e.preventDefault(); const f = { ...n, n: n.n.trim(), custom: true }; if (!f.n) return; mut(s => { s.customFoods.unshift(f) }); put(f); setOwn(false); setQ('') }}>
       <Field label="Adı"><Input value={n.n} onChange={e => setN({ ...n, n: e.target.value })} autoFocus /></Field><div className="two"><Field label="Porsiyon"><Input value={n.u} onChange={e => setN({ ...n, u: e.target.value })} /></Field><Field label="Kalori"><NumIn v={n.k} on={k => setN({ ...n, k })} suffix="kcal" /></Field></div>
       <div className="three"><Field label="Protein"><NumIn v={n.p} on={p => setN({ ...n, p })} suffix="g" /></Field><Field label="Karbonhidrat"><NumIn v={n.c} on={c => setN({ ...n, c })} suffix="g" /></Field><Field label="Yağ"><NumIn v={n.f} on={f => setN({ ...n, f })} suffix="g" /></Field></div>
       <div className="acts"><Btn kind="solid" type="submit" disabled={!n.n.trim()}>Kaydet ve ekle</Btn><Btn onClick={() => setOwn(false)}>Vazgeç</Btn></div></form> : <>
-      <div className="srch"><Search size={16} /><input data-first value={q} onChange={e => setQ(e.target.value)} placeholder="Ara: tavuk, simit, yoğurt" aria-label="Yemek ara" onKeyDown={e => { if (e.key === 'Enter' && l[0]) { put(l[0]); setQ('') } }} /></div>
-      <ul className="rows pickl">{l.slice(0, 60).map(f => { const c = today.filter(x => x.name === f.n).length; return <li key={f.n + (f.custom ? '*' : '')}><button className="gr tx" onClick={() => put(f)}><b>{f.n}</b><small>{f.u}, P {nf(f.p, 1)} K {nf(f.c, 1)} Y {nf(f.f, 1)}</small></button><em>{f.k} kcal</em><AnimatePresence mode="wait"><motion.span key={c} initial={{ scale: .4 }} animate={{ scale: 1 }} transition={spring} className="cnt">{c || <Plus size={16} />}</motion.span></AnimatePresence></li> })}
+      <div className="srch"><Search size={16} /><input data-first value={q} onChange={e => setQ(e.target.value)} placeholder={`${FOODS.length} yiyecek ve içecekte ara`} aria-label="Yemek ara" onKeyDown={e => { if (e.key === 'Enter' && l[0]) { put(l[0]); setQ('') } }} /></div>
+      {!q.trim() && <div className="fgs">{['', ...(custom.length ? ['Benimkiler'] : []), ...GROUPS].map(x => <button type="button" key={x} className={`chip ${x === g ? 'on' : ''}`} aria-pressed={x === g} onClick={() => setG(x)}>{x || 'Hepsi'}</button>)}</div>}
+      <ul className="rows pickl" key={g}>{l.slice(0, 100).map(f => { const c = today.filter(x => x.name === f.n).length; return <li key={f.n + (f.custom ? '*' : '')}><button className="gr tx" onClick={() => put(f)}><b>{f.n}</b><small>{f.u}, P {nf(f.p, 1)} K {nf(f.c, 1)} Y {nf(f.f, 1)}</small></button><em>{f.k} kcal</em><AnimatePresence mode="wait"><motion.span key={c} initial={{ scale: .4 }} animate={{ scale: 1 }} transition={spring} className="cnt">{c || <Plus size={16} />}</motion.span></AnimatePresence></li> })}
         {!l.length && <li className="hint">Bulunamadı. Kendin ekleyebilirsin.</li>}</ul>
       <div className="acts"><Btn icon={Plus} onClick={() => { setN({ n: q, u: '1 porsiyon', k: 0, p: 0, c: 0, f: 0 }); setOwn(true) }}>Kendi yemeğim</Btn></div><p className="note">Değerler yaklaşıktır.</p></>}
   </Sheet>

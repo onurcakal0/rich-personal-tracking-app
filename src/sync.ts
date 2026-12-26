@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { ask, platform } from './bridge'
-import { useS, mut, photoIds, emptyDay, beforeSave, applyQuietly, saveNow, type State } from './store'
+import { useS, mut, photoIds, emptyDay, beforeSave, applyQuietly, saveNow, beforeQuests, type State } from './store'
 import { diff, isItem, listCells, write, type Cells } from './lib/cells'
 import { uid } from './lib/date'
 
@@ -9,6 +9,8 @@ type Meta = { dev: string; stamps: Record<string, number>; peers: Record<string,
 declare global { interface Window { __RICH_SYNC__?: string; __richSync?: (m: string) => Promise<string> } }
 const meta: Meta = (() => { try { return { dev: uid(), stamps: {}, peers: {}, joined: false, ...JSON.parse(window.__RICH_SYNC__ ?? '{}') } } catch { return { dev: uid(), stamps: {}, peers: {}, joined: false } } })()
 const MAC = 'mac'
+/* An older version confirmed missions it could not store. Forget those stamps and compare everything once more. */
+if (beforeQuests) { const l = Object.keys(meta.stamps).filter(p => p.startsWith('quests/')); for (const p of l) delete meta.stamps[p]; if (l.length) meta.joined = false }
 export const useSync = create<{ paired: boolean; busy: boolean; err: string; at: number; from: string }>()(() => ({ paired: false, busy: false, err: '', at: Math.max(0, ...Object.values(meta.peers).map(p => p.at)), from: Object.values(meta.peers)[0]?.name ?? '' }))
 
 let soon: ReturnType<typeof setTimeout> | undefined

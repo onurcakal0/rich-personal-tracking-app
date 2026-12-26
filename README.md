@@ -50,6 +50,8 @@ npm run iphone
 
 - **Ana sayfa:** Kartlarını kendin seçer, sürükler, boyutlandırırsın.
 - **Oyun tarafı:** Yaptığın işler XP kazandırır, 60 seviye ve günlük zincir var.
+- **Günün görevleri:** Görevlerini kendin yazarsın (“50 soru çöz”, “8 bardak su iç”), XP’sini uygulama metinden hesaplar. Kaydı uygulamada olan görevler kendiliğinden işaretlenir.
+- **Beslenme:** 28 grupta 987 yiyecek ve içecek, günlük kalori ve makro hedefi. Değerler yaklaşıktır, kendi yemeğini de ekleyebilirsin.
 - **Projeler:** Yapılacaklar, eksikler, hedefler ve notlar. GitHub kullanıcı adını yazarsan commit geçmişin pikselli bir İstanbul olur: her bina bir hafta, her yanan pencere bir commit.
 - **Spor:** Hareket kütüphanesi, program hazırlama, antrenman kaydı.
 - **Temalar:** 23 tema.

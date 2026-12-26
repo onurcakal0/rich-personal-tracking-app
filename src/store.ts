@@ -6,6 +6,7 @@ import type { ProgDay, ProgEx, Cfg } from './lib/workout'
 import { parse, type Parsed } from './lib/parse'
 import { packPhotos } from './photo'
 import { SEED, type Project, type PItem } from './lib/projects'
+import { firstQuests, readQuest, type Quest } from './lib/quest'
 
 export type Task = { id: string; title: string; date: string | null; done: boolean; doneAt?: string; prio: number; list: string; sub: { id: string; t: string; done: boolean }[]; note: string }
 export type Ev = { id: string; title: string; date: string; start: number; len: number; days: number[]; done: Record<string, true>; skip: Record<string, true> }
@@ -49,7 +50,7 @@ export type State = {
   money: Money[]; subs: { id: string; title: string; amount: number; day: number }[]; budget: number
   wheel: Record<string, number>; book: { title: string; goal: number }
   activities: Activity[]; measures: Measure[]; vision: { id: string; photo: string; text: string }[]; xpLog: Record<string, number>
-  projects: Project[]; pitems: PItem[]; git: Record<string, number>; gitFrom: string
+  projects: Project[]; pitems: PItem[]; git: Record<string, number>; gitFrom: string; quests: Quest[]
   timer: { end: number; left: number; len: number; run: boolean }
 }
 
@@ -74,7 +75,7 @@ export const defaults = (): State => ({
   ] }],
   money: [], subs: [], budget: 0,
   wheel: { Beden: 5, Zihin: 5, Okul: 5, Para: 5, Sevgi: 5, Aile: 5, Eğlence: 5, Gelişim: 5 },
-  book: { title: '', goal: 20 }, activities: [], measures: [], vision: [], xpLog: {}, projects: SEED, pitems: [], git: {}, gitFrom: '', timer: { end: 0, left: 1500, len: 1500, run: false },
+  book: { title: '', goal: 20 }, activities: [], measures: [], vision: [], xpLog: {}, projects: SEED, pitems: [], git: {}, gitFrom: '', quests: [], timer: { end: 0, left: 1500, len: 1500, run: false },
 })
 
 declare global { interface Window { __RICH_DATA__?: string | null; webkit?: { messageHandlers?: Record<string, { postMessage: (m: unknown) => void }> } } }
@@ -82,12 +83,14 @@ const KEY = 'rich-v1'
 const native = () => window.webkit?.messageHandlers?.rich
 export const hydrate = (raw: Partial<State>): State => {
   const d = defaults()
-  return { ...d, ...raw, profile: { ...d.profile, ...raw.profile }, ui: { ...d.ui, ...raw.ui }, book: { ...d.book, ...raw.book }, timer: { ...d.timer, ...raw.timer }, music: { ...d.music, ...raw.music }, weekly: { ...d.weekly, ...raw.weekly } }
+  return { ...d, ...raw, quests: raw.quests ?? firstQuests({ ...d, ...raw }), profile: { ...d.profile, ...raw.profile }, ui: { ...d.ui, ...raw.ui }, book: { ...d.book, ...raw.book }, timer: { ...d.timer, ...raw.timer }, music: { ...d.music, ...raw.music }, weekly: { ...d.weekly, ...raw.weekly } }
 }
+/** True when the stored data comes from a version that did not know missions yet. */
+export let beforeQuests = false
 function load(): State {
   const raw = window.__RICH_DATA__ || localStorage.getItem(KEY)
-  if (!raw) return defaults()
-  try { return hydrate(JSON.parse(raw)) }
+  if (!raw) return hydrate({})
+  try { const o = JSON.parse(raw); beforeQuests = !o.quests; return hydrate(o) }
   catch { localStorage.setItem(KEY + '-bozuk-' + Date.now(), raw); return defaults() }
 }
 
@@ -155,6 +158,8 @@ export const newTask = (title: string, date: string | null = null, prio = 0, lis
 export const newEvent = (title: string, date: string, start: number, len = 60, days: number[] = []): Ev => ({ id: uid(), title, date, start, len, days, done: {}, skip: {} })
 export const toggleTask = (id: string) => mut(s => { const x = s.tasks.find(t => t.id === id)!; x.done = !x.done; x.doneAt = x.done ? today() : undefined })
 export const toggleEvent = (id: string, d: string) => mut(s => { const x = s.events.find(e => e.id === id)!; if (x.done[d]) delete x.done[d]; else x.done[d] = true })
+/** The XP is fixed at the moment of the tick. */
+export const toggleQuest = (id: string, d = today()) => mut(s => { const q = s.quests.find(q => q.id === id)!; if (q.log[d]) delete q.log[d]; else q.log[d] = readQuest({ t: q.t, manual: true }).xp })
 export const toggleHabit = (id: string, d: string) => mut(s => { const h = s.habits.find(h => h.id === id)!; if (h.log[d]) delete h.log[d]; else h.log[d] = true })
 
 export const guessCat = (t: string) => {

@@ -1,5 +1,6 @@
-import { dayOf, eventsOn, type State } from '../store'
+import { dayOf, eventsOn, intake, type State } from '../store'
 import { addDays, today } from './date'
+import { SOURCE, isOn, readQuest, type Quest, type Read } from './quest'
 
 export type Attr = 'Beden' | 'Zihin' | 'Okul' | 'Düzen' | 'İrade' | 'Para' | 'Üretim'
 export const ATTRS: Attr[] = ['Beden', 'Zihin', 'Okul', 'Düzen', 'İrade', 'Para', 'Üretim']
@@ -32,6 +33,12 @@ export function gains(s: State, d: string): Gain[] {
   for (const ar of s.areas) for (const g of ar.goals) { for (const t of g.steps) if (t.done && t.at === d) add(goalAttr(ar.title), `${g.title}: ${t.t}`, 30); if (g.doneAt === d) add(goalAttr(ar.title), `2027 hedefi: ${g.title}`, 250) }
   const gc = s.git[d] ?? 0; if (gc) add('Üretim', `${gc} commit`, Math.min(80, 10 + gc * 6))
   for (const q of s.pitems) if (q.done && q.at === d) add('Üretim', `${s.projects.find(y => y.id === q.project)?.name ?? 'Proje'}: ${q.t}`, q.kind === 'goal' ? 60 : 15 + q.prio * 5)
+  /* A mission ticked by hand earns its XP. One read from records only adds what those records did not give already. */
+  for (const q of s.quests) {
+    const r = readQuest(q)
+    if (!r.kind) { if (q.log[d]) add(r.a, q.t, q.log[d]) }
+    else if (d >= q.from && isOn(q, d)) { const [pct, given] = progress(s, r, d); if (pct >= 1) add(r.a, `Görev: ${q.t}`, questXP(s, q) - Math.round(given)) }
+  }
   const mo = s.money.filter(m => m.date === d).length; if (mo) add('Para', `${mo} para kaydı`, Math.min(12, mo * 3))
   return out
 }
@@ -76,18 +83,36 @@ export function attrs(s: State) {
   const days = new Set([...Object.keys(s.xpLog), today()]); days.forEach(d => gains(s, d).forEach(g => { o[g.a] += g.xp }))
   return o
 }
-export const recordDays = (s: State) => [...new Set([...Object.keys(s.days), ...Object.keys(s.journal), ...s.habits.flatMap(h => Object.keys(h.log)), ...s.tasks.flatMap(t => t.doneAt ? [t.doneAt] : []), ...s.events.flatMap(e => Object.keys(e.done)), ...s.workouts.map(w => w.date), ...s.activities.map(a => a.date), ...s.meals.map(m => m.date), ...s.challenges.flatMap(c => Object.keys(c.log)), ...s.money.map(m => m.date), ...s.measures.map(m => m.id), ...Object.keys(s.git), ...s.pitems.flatMap(p => p.at ? [p.at] : [])])]
+export const recordDays = (s: State) => [...new Set([...Object.keys(s.days), ...Object.keys(s.journal), ...s.habits.flatMap(h => Object.keys(h.log)), ...s.tasks.flatMap(t => t.doneAt ? [t.doneAt] : []), ...s.events.flatMap(e => Object.keys(e.done)), ...s.workouts.map(w => w.date), ...s.activities.map(a => a.date), ...s.meals.map(m => m.date), ...s.challenges.flatMap(c => Object.keys(c.log)), ...s.quests.flatMap(q => Object.keys(q.log)), ...s.money.map(m => m.date), ...s.measures.map(m => m.id), ...Object.keys(s.git), ...s.pitems.flatMap(p => p.at ? [p.at] : [])])]
 
-export type Quest = { id: string; t: string; xp: number; pct: number; go: string }
-/** Today's missions, drawn from what this person actually uses. */
-export function quests(s: State): Quest[] {
-  const d = today(), x = dayOf(s, d), p = s.profile, q: Quest[] = [], h = s.habits
-  if (h.length) q.push({ id: 'h', t: h.length > 1 ? `${h.length} alışkanlığı tamamla` : h[0].title, xp: h.length * 10, pct: h.filter(y => y.log[d]).length / h.length, go: 'today' })
-  const wd = (new Date().getDay() + 6) % 7, day = s.program.days.find(y => y.dow === wd)
-  q.push(day ? { id: 's', t: `${day.name} antrenmanı`, xp: 80, pct: s.workouts.some(w => w.date === d) ? 1 : 0, go: 'sport' } : { id: 's', t: '20 dakika hareket et', xp: 24, pct: Math.min(1, s.activities.filter(a => a.date === d).reduce((a, b) => a + b.mins, 0) / 20), go: 'sport' })
-  const ts = s.tasks.filter(t => t.doneAt === d && t.done).length; q.push({ id: 't', t: '3 görev bitir', xp: 45, pct: Math.min(1, ts / 3), go: 'week' })
-  q.push({ id: 'w', t: `${p.water} bardak su`, xp: 10, pct: Math.min(1, x.water / p.water), go: 'food' }, { id: 'f', t: '25 dakika odaklan', xp: 13, pct: Math.min(1, x.focus / 25), go: 'today' }, { id: 'j', t: 'Günlüğe yaz', xp: 15, pct: s.journal[d]?.body ? 1 : 0, go: 'diary' })
-  if (s.courses.some(c => c.topics.some(t => !t.done))) q.push({ id: 'c', t: 'Bir konu bitir', xp: 20, pct: s.courses.some(c => c.topics.some(t => t.at === d && t.done)) ? 1 : 0, go: 'courses' })
-  if (s.gitFrom) q.push({ id: 'g', t: 'Bugün bir commit at', xp: 16, pct: s.git[d] ? 1 : 0, go: 'projects' })
-  return q
+/** What the day's records say about a mission: how far it is, and the XP those records already gave. */
+function progress(s: State, r: Read, d: string): [pct: number, given: number] {
+  const x = dayOf(s, d), p = s.profile, of = (v: number, n: number) => Math.min(1, v / Math.max(1, n))
+  switch (r.kind) {
+    case 'habits': return [s.habits.length ? s.habits.filter(h => h.log[d]).length / s.habits.length : 0, s.habits.length * 10]
+    case 'move': case 'workout': {
+      const w = s.workouts.filter(w => w.date === d), v = s.activities.filter(v => v.date === d), given = w.reduce((a, w) => a + 50 + Math.min(50, w.sets.length * 2), 0) + v.reduce((a, v) => a + Math.min(60, 10 + v.mins * .7), 0)
+      return [w.length ? 1 : r.kind === 'move' ? of(v.reduce((a, v) => a + v.mins, 0), r.n) : 0, given]
+    }
+    case 'tasks': { const l = s.tasks.filter(t => t.done && t.doneAt === d); return [of(l.length, r.n), l.reduce((a, t) => a + 15 + t.prio * 5, 0)] }
+    case 'water': return [of(x.water, r.n || p.water), x.water >= p.water ? 10 : 0]
+    case 'focus': return [of(x.focus, r.n), Math.min(80, x.focus * .5)]
+    case 'journal': return [s.journal[d]?.body ? 1 : 0, 15]
+    case 'topic': { const n = s.courses.reduce((a, c) => a + c.topics.filter(t => t.done && t.at === d).length, 0); return [of(n, r.n), n * 20] }
+    case 'commit': { const n = s.git[d] ?? 0; return [of(n, r.n), n ? Math.min(80, 10 + n * 6) : 0] }
+    case 'pages': return [of(x.pages, r.n), Math.min(30, x.pages * .8)]
+    case 'sleep': return [of(x.sleep, r.n), x.sleep >= p.sleep - .5 && x.sleep <= p.sleep + 2 ? 15 : 0]
+    case 'breath': return [of(x.breath, r.n), Math.min(20, x.breath * 5)]
+    case 'meals': { const n = new Set(s.meals.filter(m => m.date === d).map(m => m.meal)).size; return [of(n, r.n), n * 4] }
+    case 'protein': return [of(intake(s.meals, d).p, r.n), 0]
+    default: return [0, 0]
+  }
+}
+/** The XP a mission is worth here; the number of habits is only known from the state. */
+export const questXP = (s: State, q: Pick<Quest, 't' | 'manual'>) => { const r = readQuest(q); return r.kind === 'habits' ? Math.max(10, s.habits.length * 10) : r.xp }
+export type QuestView = { id: string; t: string; xp: number; pct: number; go: string }
+/** Today's missions as the user set them. An empty go means it is ticked by hand. */
+export function quests(s: State): QuestView[] {
+  const d = today()
+  return s.quests.filter(q => isOn(q, d)).map(q => { const r = readQuest(q); return { id: q.id, t: q.t, xp: q.log[d] && !r.kind ? q.log[d] : questXP(s, q), pct: r.kind ? progress(s, r, d)[0] : q.log[d] ? 1 : 0, go: r.kind ? SOURCE[r.kind][1] : '' } })
 }

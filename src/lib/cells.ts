@@ -4,7 +4,7 @@ import type { State } from '../store'
 type Any = Record<string, any>
 export type Cells = Record<string, [number, unknown]>
 const ITEMS = ['tasks', 'events', 'streaks', 'meals', 'workouts', 'courses', 'areas', 'money', 'subs', 'pages', 'activities', 'measures', 'vision', 'projects', 'pitems'] as const
-const LOGGED = ['habits', 'supps', 'challenges'] as const
+const LOGGED = ['habits', 'supps', 'challenges', 'quests'] as const
 const FIELDS = ['profile', 'wheel'] as const
 const ATOMS = ['customFoods', 'program', 'home', 'book', 'budget', 'focusTitle', 'gitFrom'] as const
 const NEWEST_FIRST = new Set(['tasks', 'workouts', 'money', 'courses', 'challenges', 'pitems'])
