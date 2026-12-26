@@ -5,3 +5,4 @@ Rich.app
 .DS_Store
 ios/web
 xcuserdata
+!indir/Rich-mac.zip

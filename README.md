@@ -13,7 +13,7 @@ Görsellerdeki alışkanlık, ders ve hedefler örnek veridir.
 
 ## Mac’e indir
 
-1. [Releases](https://github.com/onurcakal0/rich-personal-tracking-app/releases/latest) sayfasından `Rich-mac.zip` dosyasını indir ve aç.
+1. [Rich-mac.zip](https://github.com/onurcakal0/rich-personal-tracking-app/raw/main/indir/Rich-mac.zip) dosyasını indir ve aç.
 2. `Rich.app` dosyasını Uygulamalar klasörüne taşı ve çift tıkla.
 3. Uygulama Apple tarafından onaylı (notarized) değil, bu yüzden macOS ilk açılışta engeller. Kaynağa güveniyorsan **Sistem Ayarları > Gizlilik ve Güvenlik** bölümünün altındaki **Yine de Aç** düğmesine bas. Güvenmek istemiyorsan kodu inceleyip aşağıdaki gibi kendin derle.
 
